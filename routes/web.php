@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return view('guest');
 });
 
 use App\Http\Controllers\AntrianController;
@@ -13,6 +13,9 @@ Route::post('/guest/daftar', [AntrianController::class, 'daftar'])->name('guest.
 Route::get('/guest/nomor/{id}', [AntrianController::class, 'nomor'])->name('guest.nomor');
 
 Route::get('/admin', [AntrianController::class, 'admin'])->name('admin');
+Route::get('/admin/riwayat', [AntrianController::class, 'riwayat'])->name('admin.riwayat');
+Route::post('/admin/riwayat/batal/{id}', [AntrianController::class, 'batalkan'])->name('admin.riwayat.batal');
+Route::get('/admin/statistik', [AntrianController::class, 'statistik'])->name('admin.statistik');
 
 Route::post('/admin/panggil-berikutnya', [AntrianController::class, 'panggilBerikutnya'])
     ->name('admin.panggilBerikutnya');

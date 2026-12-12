@@ -54,6 +54,120 @@ class AntrianController extends Controller
     return view('admin', compact('menunggu', 'terlambat', 'dipanggil'));
 }
 
+public function statistik(Request $request)
+{
+    $validated = $request->validate([
+        'tanggal' => 'nullable|date_format:Y-m-d',
+    ]);
+
+    $tanggal = $validated['tanggal'] ?? now()->toDateString();
+    $adalahHariIni = $tanggal === now()->toDateString();
+
+    $baseQuery = Antrian::whereDate('created_at', $tanggal);
+
+    $totalTiket = (clone $baseQuery)->count();
+    $sudahDilayani = (clone $baseQuery)
+        ->whereIn('status', ['dipanggil', 'selesai'])
+        ->count();
+    $terlambat = (clone $baseQuery)
+        ->where('status', 'terlambat')
+        ->count();
+
+    $tiketDipanggil = (clone $baseQuery)
+        ->whereNotNull('called_at')
+        ->get(['created_at', 'called_at']);
+
+    $durasiTungguMenit = $tiketDipanggil
+        ->filter(fn ($item) => $item->created_at && $item->called_at && $item->called_at->greaterThanOrEqualTo($item->created_at))
+        ->map(fn ($item) => ($item->called_at->getTimestamp() - $item->created_at->getTimestamp()) / 60);
+
+    $jumlahSampelTunggu = $durasiTungguMenit->count();
+    $rataRataWaktuTunggu = $jumlahSampelTunggu > 0
+        ? round($durasiTungguMenit->avg(), 1)
+        : null;
+
+    $jumlahPerJam = (clone $baseQuery)
+        ->selectRaw('HOUR(created_at) as jam, COUNT(*) as total')
+        ->whereRaw('HOUR(created_at) BETWEEN 8 AND 16')
+        ->groupBy('jam')
+        ->pluck('total', 'jam');
+
+    $tiketPerJam = [];
+    for ($jam = 8; $jam <= 16; $jam++) {
+        $tiketPerJam[] = [
+            'jam' => sprintf('%02d.00', $jam),
+            'total' => (int) ($jumlahPerJam[$jam] ?? 0),
+        ];
+    }
+
+    $maksPerJam = max(array_column($tiketPerJam, 'total') ?: [0]);
+    $totalJamOperasional = array_sum(array_column($tiketPerJam, 'total'));
+
+    return view('statistik', compact(
+        'tanggal',
+        'adalahHariIni',
+        'totalTiket',
+        'sudahDilayani',
+        'terlambat',
+        'rataRataWaktuTunggu',
+        'jumlahSampelTunggu',
+        'tiketPerJam',
+        'maksPerJam',
+        'totalJamOperasional'
+    ));
+}
+
+public function riwayat(Request $request)
+{
+    $validated = $request->validate([
+        'tanggal' => 'nullable|date_format:Y-m-d',
+        'status' => 'nullable|in:semua,menunggu,dipanggil,selesai,terlambat,batal',
+    ]);
+
+    $tanggal = $validated['tanggal'] ?? now()->toDateString();
+    $status = $validated['status'] ?? 'semua';
+    $adalahHariIni = $tanggal === now()->toDateString();
+
+    $riwayat = Antrian::whereDate('created_at', $tanggal)
+        ->when($status !== 'semua', function ($query) use ($status) {
+            $query->where('status', $status);
+        })
+        ->orderBy('nomor', 'asc')
+        ->paginate(10)
+        ->withQueryString();
+
+    return view('riwayat', compact(
+        'riwayat',
+        'tanggal',
+        'status',
+        'adalahHariIni'
+    ));
+}
+
+public function batalkan(Request $request, $id)
+{
+    $antrian = Antrian::findOrFail($id);
+
+    $redirectParams = array_filter([
+        'tanggal' => $request->input('tanggal'),
+        'status' => $request->input('status'),
+    ], fn ($value) => $value !== null && $value !== '');
+
+    if (!in_array($antrian->status, ['menunggu', 'terlambat'], true)) {
+        return redirect()
+            ->route('admin.riwayat', $redirectParams)
+            ->with('error', 'Hanya antrian berstatus Menunggu atau Terlambat yang dapat dibatalkan.');
+    }
+
+    $antrian->update([
+        'status' => 'batal',
+    ]);
+
+    return redirect()
+        ->route('admin.riwayat', $redirectParams)
+        ->with('success', 'Antrian nomor ' . str_pad($antrian->nomor, 3, '0', STR_PAD_LEFT) . ' berhasil dibatalkan.');
+}
+
 public function panggilBerikutnya()
 {
     // Ambil antrian pertama yang masih menunggu
