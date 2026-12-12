@@ -15,4 +15,8 @@ class Antrian extends Model
         'loket',
         'called_at',
     ];
+
+    protected $casts = [
+        'called_at' => 'datetime',
+    ];
 }
