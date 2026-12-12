@@ -509,17 +509,17 @@
 
         <span class="nav-group-label">Menu</span>
 
-        <a class="nav-item active" href="#">
+        <a class="nav-item active" href="{{ route('admin') }}">
             <i data-lucide="layout-dashboard" size="15" stroke-width="2"></i>
             Dashboard
         </a>
 
-        <a class="nav-item" href="#">
+        <a class="nav-item" href="{{ route('admin.riwayat') }}">
             <i data-lucide="users" size="15" stroke-width="2"></i>
-            Antrian
+            Riwayat Antrian
         </a>
 
-        <a class="nav-item" href="#">
+        <a class="nav-item" href="{{ route('admin.statistik') }}">
             <i data-lucide="bar-chart-2" size="15" stroke-width="2"></i>
             Statistik
         </a>
